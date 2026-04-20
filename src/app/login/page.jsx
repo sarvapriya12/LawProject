@@ -123,6 +123,12 @@ function LoginForm() {
                 Join as Lawyer
               </Link>
             </div>
+
+            <div className="mt-4 text-center">
+              <Link href="/admin-login" className="text-xs font-semibold text-slate-500 hover:text-[#221a7f] transition-colors">
+                Admin Login
+              </Link>
+            </div>
           </div>
 
           <p className="text-center text-xs text-slate-400 mt-8">

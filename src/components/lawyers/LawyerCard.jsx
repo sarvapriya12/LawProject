@@ -1,18 +1,53 @@
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import StarRating from '@/components/ui/StarRating'
+import { getSignedUrl } from '@/lib/helpers/getSignedUrl'
 
 export default function LawyerCard({ lawyer }) {
   const { profiles: profile, experience, location, minimum_fee, rating, total_reviews, id, description } = lawyer
+  const [resolvedPhotoUrl, setResolvedPhotoUrl] = useState(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const resolvePhoto = async () => {
+      const photoPath = profile?.photo_url
+
+      if (!photoPath) {
+        if (isMounted) setResolvedPhotoUrl(null)
+        return
+      }
+
+      if (photoPath.startsWith('http')) {
+        if (isMounted) setResolvedPhotoUrl(photoPath)
+        return
+      }
+
+      try {
+        const signedUrl = await getSignedUrl(photoPath)
+        if (isMounted) setResolvedPhotoUrl(signedUrl)
+      } catch {
+        if (isMounted) setResolvedPhotoUrl(null)
+      }
+    }
+
+    resolvePhoto()
+
+    return () => {
+      isMounted = false
+    }
+  }, [profile?.photo_url])
 
   return (
     <div className="group flex flex-col md:flex-row items-stretch bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition-shadow">
       {/* Left image panel */}
       <div className="w-full md:w-1/4 bg-gradient-to-br from-[#221a7f]/10 to-indigo-100 min-h-[180px] flex items-center justify-center relative flex-shrink-0">
-        {profile?.photo_url ? (
-          <img src={profile.photo_url} alt={profile.full_name} className="w-full h-full object-cover absolute inset-0" />
+        {resolvedPhotoUrl ? (
+          <img src={resolvedPhotoUrl} alt={profile.full_name} className="w-full h-full object-cover absolute inset-0" />
         ) : (
           <div className="flex flex-col items-center gap-2 text-[#221a7f]">
             <span className="material-symbols-outlined text-5xl opacity-40">account_circle</span>
+            <span className="text-xs font-semibold opacity-70">No profile pgoto</span>
           </div>
         )}
         <div className="absolute bottom-3 left-3">

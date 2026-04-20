@@ -77,6 +77,10 @@ export default function Navbar() {
             <span className="material-symbols-outlined text-sm">menu_book</span>
             Laws
           </Link>
+          <Link href="/law-assistant" className="text-slate-600 hover:text-[#1a1252] transition-colors flex items-center gap-1">
+            <span className="material-symbols-outlined text-sm">smart_toy</span>
+            Law Assistant
+          </Link>
           {user && !isAdmin && (
             <Link href={dashboardHref} className="text-slate-600 hover:text-[#1a1252] transition-colors">Dashboard</Link>
           )}

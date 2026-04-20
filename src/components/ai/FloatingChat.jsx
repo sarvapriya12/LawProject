@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 
 const QUICK = [
   'What is bail?',
@@ -10,6 +12,7 @@ const QUICK = [
 ]
 
 export default function FloatingChat() {
+  const pathname = usePathname()
   const [open, setOpen]     = useState(false)
   const [msgs, setMsgs]     = useState([
     { role: 'assistant', content: 'Hi! I\'m UniLaw AI 👋 Ask me anything about Indian law or how to use this platform.' }
@@ -45,6 +48,10 @@ export default function FloatingChat() {
     }
   }
 
+  if (pathname === '/law-assistant') {
+    return null
+  }
+
   return (
     <div className="fixed bottom-6 right-6 z-[9999]" style={{ fontFamily: 'Inter, sans-serif' }}>
       {/* Chat Window */}
@@ -63,9 +70,14 @@ export default function FloatingChat() {
                 <p className="text-white/60 text-[10px] mt-0.5">Legal Assistant</p>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
-              <span className="material-symbols-outlined text-white text-base">close</span>
-            </button>
+            <div className="flex items-center gap-1">
+              <Link href="/law-assistant" className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" title="Open full screen">
+                <span className="material-symbols-outlined text-white text-base">open_in_full</span>
+              </Link>
+              <button onClick={() => setOpen(false)} className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+                <span className="material-symbols-outlined text-white text-base">close</span>
+              </button>
+            </div>
           </div>
 
           {/* Messages */}

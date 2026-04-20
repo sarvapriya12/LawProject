@@ -8,6 +8,7 @@ import StarRating from '@/components/ui/StarRating'
 import RequestForm from '@/components/requests/RequestForm'
 import ReviewForm from '@/components/reviews/ReviewForm'
 import { createClient } from '@/lib/supabase/client'
+import { getSignedUrl } from '@/lib/helpers/getSignedUrl'
 import { useAuth } from '@/context/AuthContext'
 import { ROLES, REQUEST_STATUS } from '@/lib/constants'
 
@@ -27,6 +28,17 @@ export default function LawyerProfilePage() {
   useEffect(() => { fetchLawyer() }, [id])
   useEffect(() => { if (user && myProfile?.role === ROLES.USER) checkCanReview() }, [user, lawyer])
 
+  async function resolvePhotoUrl(photoPath) {
+    if (!photoPath) return null
+    if (photoPath.startsWith('http')) return photoPath
+
+    try {
+      return await getSignedUrl(photoPath)
+    } catch {
+      return null
+    }
+  }
+
   async function fetchLawyer() {
     const supabase = createClient()
     const { data } = await supabase
@@ -34,14 +46,42 @@ export default function LawyerProfilePage() {
       .select(`*, profiles(id, full_name, gender, photo_url, created_at)`)
       .eq('id', id)
       .single()
-    setLawyer(data)
+
+    let normalizedLawyer = data
+    if (data?.profiles?.photo_url) {
+      const resolvedLawyerPhotoUrl = await resolvePhotoUrl(data.profiles.photo_url)
+      normalizedLawyer = {
+        ...data,
+        profiles: {
+          ...data.profiles,
+          photo_url: resolvedLawyerPhotoUrl
+        }
+      }
+    }
+
+    setLawyer(normalizedLawyer)
 
     const { data: revData } = await supabase
       .from('reviews')
       .select(`*, profiles!reviews_user_id_fkey(full_name, photo_url)`)
       .eq('lawyer_id', id)
       .order('created_at', { ascending: false })
-    setReviews(revData || [])
+
+    const normalizedReviews = await Promise.all((revData || []).map(async (review) => {
+      const reviewPhotoPath = review.profiles?.photo_url
+      if (!reviewPhotoPath) return review
+
+      const resolvedReviewPhotoUrl = await resolvePhotoUrl(reviewPhotoPath)
+      return {
+        ...review,
+        profiles: {
+          ...review.profiles,
+          photo_url: resolvedReviewPhotoUrl
+        }
+      }
+    }))
+
+    setReviews(normalizedReviews)
     setLoading(false)
   }
 

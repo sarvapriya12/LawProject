@@ -2,18 +2,20 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { getSignedUrl } from '@/lib/helpers/getSignedUrl'
 
 export default function AdminUsersPage() {
   const supabase = createClient()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [toast, setToast] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     const { data } = await supabase
       .from('profiles')
-      .select('id, full_name, gender, created_at, user_details(age, gmail_verified, phone_verified, aadhar_verified)')
+      .select('id, full_name, gender, photo_url, created_at, user_details(age, gmail_verified, phone_verified, aadhar_verified)')
       .eq('role', 'user')
       .order('created_at', { ascending: false })
     setUsers(data || [])
@@ -35,8 +37,36 @@ export default function AdminUsersPage() {
     </span>
   )
 
+  async function openDocument(filePath, label) {
+    if (!filePath) {
+      setToast({ type: 'error', msg: `No ${label} uploaded.` })
+      setTimeout(() => setToast(null), 2500)
+      return
+    }
+
+    try {
+      const documentUrl = filePath.startsWith('http')
+        ? filePath
+        : await getSignedUrl(filePath, 120)
+
+      window.open(documentUrl, '_blank', 'noopener,noreferrer')
+    } catch {
+      setToast({ type: 'error', msg: `Could not open ${label}.` })
+      setTimeout(() => setToast(null), 2500)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
+      {toast && (
+        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-semibold ${toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`}>
+          <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+            {toast.type === 'error' ? 'error' : 'check_circle'}
+          </span>
+          {toast.msg}
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -82,6 +112,7 @@ export default function AdminUsersPage() {
                   <th className="text-left">Age</th>
                   <th className="text-left">Verifications</th>
                   <th className="text-left">Joined</th>
+                  <th className="text-left">Documents</th>
                 </tr>
               </thead>
               <tbody>
@@ -111,6 +142,15 @@ export default function AdminUsersPage() {
                       </td>
                       <td className="text-slate-500 text-xs">
                         {new Date(user.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </td>
+                      <td>
+                        <button
+                          onClick={() => openDocument(user.photo_url, 'profile photo')}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 text-slate-600 hover:border-[#221a7f]/30 hover:text-[#221a7f] transition-all"
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>image</span>
+                          Profile Photo
+                        </button>
                       </td>
                     </tr>
                   )

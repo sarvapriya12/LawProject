@@ -3,10 +3,11 @@
 import { useEffect, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-export function useLawyers(filters = {}) {
+export function useLawyers(filters = {}, options = {}) {
   const [lawyers, setLawyers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const sortBy = options.sortBy || 'rating'
 
   const fetchLawyers = useCallback(async () => {
     setLoading(true)
@@ -58,16 +59,40 @@ export function useLawyers(filters = {}) {
     }
 
     // ✅ Execute query
-    const { data, error } = await query.order('rating', {
-      ascending: false
-    })
+    let orderedQuery = query
+
+    if (sortBy === 'merit') {
+      orderedQuery = orderedQuery
+        .order('rating', { ascending: false })
+        .order('total_reviews', { ascending: false })
+    } else {
+      orderedQuery = orderedQuery.order('rating', { ascending: false })
+    }
+
+    const { data, error } = await orderedQuery
 
     if (error) {
       console.error('🔥 useLawyers error:', error)
       setError(error.message)
       setLawyers([])
     } else {
-      setLawyers(data || [])
+      const lawyersData = data || []
+
+      if (sortBy === 'merit') {
+        const sortedByMerit = [...lawyersData].sort((a, b) => {
+          const ratingA = a?.rating || 0
+          const ratingB = b?.rating || 0
+          const reviewsA = a?.total_reviews || 0
+          const reviewsB = b?.total_reviews || 0
+
+          if (ratingB !== ratingA) return ratingB - ratingA
+          return reviewsB - reviewsA
+        })
+
+        setLawyers(sortedByMerit)
+      } else {
+        setLawyers(lawyersData)
+      }
     }
 
     setLoading(false)
@@ -75,7 +100,8 @@ export function useLawyers(filters = {}) {
     filters.city,
     filters.maxFee,
     filters.minExperience,
-    filters.minRating
+    filters.minRating,
+    sortBy
   ])
 
   useEffect(() => {

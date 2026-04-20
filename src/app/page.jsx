@@ -38,6 +38,10 @@ export default function HomePage() {
               <span className="material-symbols-outlined text-sm">menu_book</span>Laws
             </Link>
             <Link className="text-sm font-semibold text-slate-600 hover:text-[#1a1252] transition-colors" href="/lawyers">Find Lawyers</Link>
+            <Link className="text-sm font-semibold text-slate-600 hover:text-[#1a1252] transition-colors flex items-center gap-1" href="/law-assistant">
+              <span className="material-symbols-outlined text-sm">smart_toy</span>
+              Law Assistant
+            </Link>
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/login" className="px-4 py-2 text-sm font-semibold text-[#1a1252] hover:bg-[#1a1252]/5 rounded-lg transition-all">Log In</Link>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import Navbar from '@/components/layout/Navbar'
 import LawyerCard from '@/components/lawyers/LawyerCard'
 import LawyerFilters from '@/components/lawyers/LawyerFilters'
@@ -34,10 +35,18 @@ export default function LawyersPage() {
         {/* Tabs */}
         <div className="border-b border-slate-200">
           <div className="flex gap-8 overflow-x-auto">
-            {['All Lawyers', 'Top Rated', 'Near You', 'New Additions'].map((t, i) => (
-              <button key={t} className={`flex flex-col items-center border-b-2 pb-3 pt-2 transition-colors whitespace-nowrap ${i === 0 ? 'border-[#221a7f] text-[#221a7f]' : 'border-transparent text-slate-500 hover:text-[#221a7f]'}`}>
-                <span className="text-sm font-bold">{t}</span>
-              </button>
+            {[
+              { label: 'All Lawyers', href: '/lawyers', active: true },
+              { label: 'Top Rated', href: '/lawyers/top-rated', active: false },
+              { label: 'Near You', href: '/lawyers/near-you', active: false }
+            ].map((tab) => (
+              <Link
+                key={tab.label}
+                href={tab.href}
+                className={`flex flex-col items-center border-b-2 pb-3 pt-2 transition-colors whitespace-nowrap ${tab.active ? 'border-[#221a7f] text-[#221a7f]' : 'border-transparent text-slate-500 hover:text-[#221a7f]'}`}
+              >
+                <span className="text-sm font-bold">{tab.label}</span>
+              </Link>
             ))}
           </div>
         </div>

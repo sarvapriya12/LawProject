@@ -10,6 +10,7 @@ const userLinks = [
   { href: '/dashboard/user/requests', label: 'My Requests', icon: 'description' },
   { href: '/dashboard/user/profile', label: 'Profile', icon: 'manage_accounts' },
   { href: '/lawyers', label: 'Find Lawyers', icon: 'person_search' },
+  { href: '/law-assistant', label: 'Law Assistant', icon: 'smart_toy' },
   { href: '/laws', label: 'Laws Directory', icon: 'menu_book' },
 ]
 
@@ -17,6 +18,7 @@ const lawyerLinks = [
   { href: '/dashboard/lawyer', label: 'Dashboard', icon: 'dashboard' },
   { href: '/dashboard/lawyer/requests', label: 'Client Requests', icon: 'description' },
   { href: '/dashboard/lawyer/profile', label: 'My Profile', icon: 'manage_accounts' },
+  { href: '/law-assistant', label: 'Law Assistant', icon: 'smart_toy' },
   { href: '/laws', label: 'Laws Directory', icon: 'menu_book' },
 ]
 

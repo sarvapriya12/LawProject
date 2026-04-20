@@ -12,6 +12,8 @@ const LAWYER_ONLY_ROUTES = ['/dashboard/lawyer']
 
 // Routes only for role=admin
 const ADMIN_ONLY_ROUTES = ['/admin']
+const ADMIN_LOGIN_ROUTE = '/admin-login'
+const LEGACY_ADMIN_LOGIN_ROUTE = '/admin/login'
 
 // Routes that logged-in users should NOT see (auth pages)
 const AUTH_ROUTES = ['/login', '/signup']
@@ -49,6 +51,11 @@ export async function updateSession(request) {
   }
 
   const isUnder = (routes) => routes.some(r => pathname.startsWith(r))
+  const isAdminLoginRoute = pathname === ADMIN_LOGIN_ROUTE
+
+  if (pathname === LEGACY_ADMIN_LOGIN_ROUTE) {
+    return redirect(ADMIN_LOGIN_ROUTE)
+  }
 
   // ── 1. Not logged in → block protected routes ─────────────
   if (!user && isUnder(PROTECTED_ROUTES)) {
@@ -60,8 +67,8 @@ export async function updateSession(request) {
   }
 
   // ── 2. Not logged in → block admin routes ─────────────────
-  if (!user && isUnder(ADMIN_ONLY_ROUTES)) {
-    return redirect('/login')
+  if (!user && isUnder(ADMIN_ONLY_ROUTES) && !isAdminLoginRoute) {
+    return redirect(ADMIN_LOGIN_ROUTE)
   }
 
   // ── 3. Logged in → fetch role for role-based routing ──────
@@ -73,6 +80,13 @@ export async function updateSession(request) {
       .single()
 
     const role = profile?.role
+
+    if (isAdminLoginRoute) {
+      if (role === 'admin') return redirect('/admin')
+      if (role === 'lawyer') return redirect('/dashboard/lawyer')
+      if (role === 'user') return redirect('/dashboard/user')
+      return redirect('/')
+    }
 
     // ── 4. Logged-in users shouldn't hit auth pages ──────────
     if (isUnder(AUTH_ROUTES)) {
@@ -97,7 +111,7 @@ export async function updateSession(request) {
     }
 
     // Non-admins trying to access /admin
-    if (isUnder(ADMIN_ONLY_ROUTES) && role !== 'admin') {
+    if (isUnder(ADMIN_ONLY_ROUTES) && !isAdminLoginRoute && role !== 'admin') {
       if (role === 'lawyer') return redirect('/dashboard/lawyer')
       if (role === 'user')   return redirect('/dashboard/user')
       return redirect('/')

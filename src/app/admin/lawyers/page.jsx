@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { getSignedUrl } from '@/lib/helpers/getSignedUrl'
 
 function AdminLawyersPageContent() {
   const supabase = createClient()
@@ -12,6 +13,9 @@ function AdminLawyersPageContent() {
   const [filter, setFilter] = useState(searchParams.get('filter') || 'all')
   const [search, setSearch] = useState('')
   const [updating, setUpdating] = useState(null)
+  const [analyzing, setAnalyzing] = useState(null)
+  const [analysisByLawyerId, setAnalysisByLawyerId] = useState({})
+  const [activeAnalysisLawyer, setActiveAnalysisLawyer] = useState(null)
   const [toast, setToast] = useState(null)
 
   const showToast = (msg, type = 'success') => {
@@ -24,7 +28,7 @@ function AdminLawyersPageContent() {
     const { data } = await supabase
       .from('profiles')
       .select(`
-        id, full_name, created_at,
+        id, full_name, photo_url, created_at,
         lawyer_details(verified, experience, minimum_fee, location, description, rating, total_reviews, certificate_url)
       `)
       .eq('role', 'lawyer')
@@ -61,6 +65,56 @@ function AdminLawyersPageContent() {
       }))
     }
     setUpdating(null)
+  }
+
+  async function openDocument(filePath, label) {
+    if (!filePath) {
+      showToast(`No ${label} uploaded yet.`, 'error')
+      return
+    }
+
+    try {
+      const documentUrl = filePath.startsWith('http')
+        ? filePath
+        : await getSignedUrl(filePath, 120)
+
+      window.open(documentUrl, '_blank', 'noopener,noreferrer')
+    } catch {
+      showToast(`Could not open ${label}.`, 'error')
+    }
+  }
+
+  async function analyzeCertificate(lawyerId) {
+    setAnalyzing(lawyerId)
+
+    try {
+      const res = await fetch('/api/admin/lawyers/analyze-certificate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ lawyerId }),
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        showToast(data?.error || 'AI analysis failed.', 'error')
+        return
+      }
+
+      setAnalysisByLawyerId((prev) => ({
+        ...prev,
+        [lawyerId]: {
+          ...data,
+          lawyerId,
+        },
+      }))
+
+      setActiveAnalysisLawyer(lawyerId)
+      showToast('AI certificate analysis completed.')
+    } catch {
+      showToast('AI analysis failed due to a network error.', 'error')
+    } finally {
+      setAnalyzing(null)
+    }
   }
 
   const filtered = lawyers.filter(l => {
@@ -144,13 +198,16 @@ function AdminLawyersPageContent() {
                   <th className="text-left">Rating</th>
                   <th className="text-left">Joined</th>
                   <th className="text-left">Status</th>
-                  <th className="text-left">Action</th>
+                  <th className="text-left">Documents</th>
+                  <th className="text-left">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(lawyer => {
                   const d = lawyer.lawyer_details?.[0]
                   const isUpdating = updating === lawyer.id
+                  const isAnalyzing = analyzing === lawyer.id
+                  const aiReport = analysisByLawyerId[lawyer.id]
                   return (
                     <tr key={lawyer.id}>
                       <td>
@@ -183,24 +240,68 @@ function AdminLawyersPageContent() {
                         </span>
                       </td>
                       <td>
-                        <button
-                          onClick={() => toggleVerify(lawyer.id, d?.verified)}
-                          disabled={isUpdating}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50"
-                          style={d?.verified
-                            ? { background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }
-                            : { background: '#221a7f', color: 'white' }
-                          }
-                        >
-                          {isUpdating ? (
-                            <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                          ) : (
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
-                              {d?.verified ? 'cancel' : 'verified'}
-                            </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            onClick={() => openDocument(d?.certificate_url, 'certificate')}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 text-slate-600 hover:border-[#221a7f]/30 hover:text-[#221a7f] transition-all"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>description</span>
+                            Certificate
+                          </button>
+                          <button
+                            onClick={() => openDocument(lawyer.photo_url, 'profile photo')}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 text-slate-600 hover:border-[#221a7f]/30 hover:text-[#221a7f] transition-all"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>image</span>
+                            Photo
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            onClick={() => analyzeCertificate(lawyer.id)}
+                            disabled={isAnalyzing}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-white transition-all disabled:opacity-50"
+                            style={{ background: '#221a7f' }}
+                          >
+                            {isAnalyzing ? (
+                              <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>psychology</span>
+                            )}
+                            AI Check
+                          </button>
+
+                          {aiReport && (
+                            <button
+                              onClick={() => setActiveAnalysisLawyer(lawyer.id)}
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-[#221a7f]/30 text-[#221a7f] hover:bg-[#221a7f]/5 transition-all"
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>visibility</span>
+                              AI Report
+                            </button>
                           )}
-                          {d?.verified ? 'Unverify' : 'Verify'}
-                        </button>
+
+                          <button
+                            onClick={() => toggleVerify(lawyer.id, d?.verified)}
+                            disabled={isUpdating}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all disabled:opacity-50"
+                            style={d?.verified
+                              ? { background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }
+                              : { background: '#f0f4ff', color: '#221a7f', border: '1px solid #c7d2fe' }
+                            }
+                          >
+                            {isUpdating ? (
+                              <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                                {d?.verified ? 'cancel' : 'verified'}
+                              </span>
+                            )}
+                            {d?.verified ? 'Unverify' : 'Verify'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -210,6 +311,70 @@ function AdminLawyersPageContent() {
           </div>
         )}
       </div>
+
+      {activeAnalysisLawyer && analysisByLawyerId[activeAnalysisLawyer] && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <h3 className="text-lg font-black text-slate-900">AI Certificate Analysis</h3>
+              <button onClick={() => setActiveAnalysisLawyer(null)} className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center">
+                <span className="material-symbols-outlined text-base">close</span>
+              </button>
+            </div>
+
+            <div className="p-6 flex flex-col gap-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-xl border border-slate-200 p-3 bg-slate-50">
+                  <p className="text-xs text-slate-500 font-semibold">Verdict</p>
+                  <p className="text-sm font-black text-slate-800 capitalize">{analysisByLawyerId[activeAnalysisLawyer].analysis?.verdict?.replaceAll('_', ' ')}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 bg-slate-50">
+                  <p className="text-xs text-slate-500 font-semibold">Confidence</p>
+                  <p className="text-sm font-black text-slate-800">{analysisByLawyerId[activeAnalysisLawyer].analysis?.confidence}%</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 bg-slate-50">
+                  <p className="text-xs text-slate-500 font-semibold">Generated</p>
+                  <p className="text-sm font-black text-slate-800">{new Date(analysisByLawyerId[activeAnalysisLawyer].generatedAt).toLocaleString('en-IN')}</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1">Summary</p>
+                <p className="text-slate-700 leading-relaxed">{analysisByLawyerId[activeAnalysisLawyer].analysis?.summary}</p>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1">Important Extracted Information</p>
+                <div className="rounded-xl border border-slate-200 p-3 bg-slate-50 text-slate-700 space-y-1">
+                  <p><strong>Candidate:</strong> {analysisByLawyerId[activeAnalysisLawyer].analysis?.important_info?.candidate_name || 'Not found'}</p>
+                  <p><strong>Degree:</strong> {analysisByLawyerId[activeAnalysisLawyer].analysis?.important_info?.degree_name || 'Not found'}</p>
+                  <p><strong>Institution:</strong> {analysisByLawyerId[activeAnalysisLawyer].analysis?.important_info?.institution || 'Not found'}</p>
+                  <p><strong>Reg/Roll No:</strong> {analysisByLawyerId[activeAnalysisLawyer].analysis?.important_info?.registration_or_roll || 'Not found'}</p>
+                  <p><strong>Issue/Pass Year:</strong> {analysisByLawyerId[activeAnalysisLawyer].analysis?.important_info?.issue_or_pass_year || 'Not found'}</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1">Red Flags</p>
+                {(analysisByLawyerId[activeAnalysisLawyer].analysis?.red_flags || []).length > 0 ? (
+                  <ul className="list-disc pl-5 text-slate-700 space-y-1">
+                    {analysisByLawyerId[activeAnalysisLawyer].analysis.red_flags.map((flag) => (
+                      <li key={flag}>{flag}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-slate-500">No specific red flags were returned.</p>
+                )}
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1">Recommended Action</p>
+                <p className="text-slate-700 leading-relaxed">{analysisByLawyerId[activeAnalysisLawyer].analysis?.recommended_action}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <p className="text-xs text-slate-400 text-right font-medium">
         Showing {filtered.length} of {lawyers.length} lawyers
